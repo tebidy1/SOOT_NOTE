@@ -310,9 +310,11 @@ class OciRealtimeService {
       if (this.isAuthenticated) {
         console.log('OCI WebSocket closed, code:', event.code)
         this.cleanupAudio()
-        const store = useRecordingStore.getState()
-        if (store.realtimeStatus === 'authenticated') {
-          store.setRealtimeStatus('idle')
+        // A deliberate stop detaches this handler first (cleanupWebSocket), so
+        // reaching here means the live stream died mid-dictation. Nothing after
+        // this point is transcribed, so the doctor must be told.
+        if (useRecordingStore.getState().realtimeStatus === 'authenticated') {
+          this.setUnavailable()
         }
       } else if (this.isConnecting) {
         console.warn(`WebSocket closed before auth (code ${event.code}, reason: "${event.reason || 'none'}")`)
@@ -559,7 +561,12 @@ class OciRealtimeService {
     this.stream = null
     this.committedTranscript = ''
     this.tokenData = null
-    useRecordingStore.getState().setRealtimeStatus('idle')
+    // Keep a failure visible after stop: the screen that saves the note uses it
+    // to warn that the transcript is incomplete. The next recording resets it.
+    const { realtimeStatus, setRealtimeStatus } = useRecordingStore.getState()
+    if (realtimeStatus !== 'unavailable' && realtimeStatus !== 'error') {
+      setRealtimeStatus('idle')
+    }
     console.log('Real-time transcription stopped')
 
     // Automatically prefetch a fresh token for the next session to maintain 0-latency starts

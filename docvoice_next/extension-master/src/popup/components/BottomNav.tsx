@@ -48,6 +48,13 @@ export default function BottomNav({ activeRoute }: BottomNavProps) {
       } catch (error: any) {
         if (error?.message !== 'No active recording') console.error('Failed to stop recording:', error)
       } finally {
+        const { realtimeStatus } = useRecordingStore.getState()
+        if (realtimeStatus === 'unavailable' || realtimeStatus === 'error') {
+          setSaveError(
+            'Live transcription was interrupted during this recording, so the note may be incomplete. ' +
+            'Please review it against what you dictated, or record again.'
+          )
+        }
         setShowTemplateSheet(true)
       }
     } else {
